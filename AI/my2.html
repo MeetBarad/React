@@ -1,0 +1,589 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Firewall Automatic Packet Animation</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #07111f;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 {
+  color: #38bdf8;
+  font-size: 28px;
+}
+
+.subtitle {
+  color: #94a3b8;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 25px 0;
+}
+
+.card {
+  background: #14243a;
+  border: 1px solid #30445e;
+  border-radius: 12px;
+  padding: 18px;
+  min-width: 135px;
+}
+
+.card h3 {
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+
+.count {
+  font-size: 34px;
+  font-weight: bold;
+}
+
+.green { color: #4ade80; }
+.red { color: #fb7185; }
+.blue { color: #38bdf8; }
+
+.network {
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  height: 280px;
+  margin: 25px auto;
+  background: #0b192a;
+  border: 1px solid #30445e;
+  border-radius: 15px;
+  overflow: hidden;
+}
+
+.line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 140px;
+  height: 3px;
+  background: #334155;
+}
+
+.node {
+  position: absolute;
+  top: 105px;
+  width: 105px;
+  padding: 15px 5px;
+  background: #172d47;
+  border: 1px solid #38bdf8;
+  border-radius: 10px;
+  font-size: 13px;
+  z-index: 2;
+}
+
+.source { left: 1%; }
+.server { right: 1%; }
+
+.firewall {
+  position: absolute;
+  left: 50%;
+  top: 65px;
+  transform: translateX(-50%);
+  width: 125px;
+  height: 150px;
+  border: 2px solid #f59e0b;
+  background: #3b2818;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.shield {
+  font-size: 36px;
+}
+
+.packet {
+  position: absolute;
+  top: 132px;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: #38bdf8;
+  box-shadow: 0 0 12px currentColor;
+  z-index: 4;
+}
+
+.packet-label {
+  position: absolute;
+  top: -20px;
+  left: -8px;
+  color: white;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+#status {
+  min-height: 28px;
+  margin: 20px 0;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 20px auto;
+}
+
+button {
+  border: none;
+  border-radius: 8px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.12);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.start { background: #38bdf8; color: #082f49; }
+.pause { background: #fbbf24; color: #422006; }
+.reset { background: #475569; color: white; }
+
+.log {
+  max-width: 900px;
+  margin: 25px auto;
+  padding: 15px;
+  background: #0b192a;
+  border: 1px solid #30445e;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.log h3 {
+  color: #38bdf8;
+  margin-top: 0;
+}
+
+#events {
+  height: 140px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.event {
+  border-bottom: 1px solid #24364c;
+  padding: 3px 0;
+}
+
+@media(max-width: 500px) {
+  body { padding: 10px; }
+  h1 { font-size: 22px; }
+  .node { width: 70px; font-size: 10px; }
+  .firewall { width: 100px; }
+  .card { min-width: 100px; padding: 12px; }
+  .count { font-size: 28px; }
+  button { padding: 11px 12px; }
+}
+</style>
+</head>
+
+<body>
+
+<h1>🛡️ FIREWALL SECURITY SYSTEM</h1>
+<p class="subtitle">
+  Automatic Packet Filtering • Live Counting
+</p>
+
+<div class="stats">
+  <div class="card">
+    <h3 class="green">✓ ACCEPT COUNT</h3>
+    <div id="ac" class="count green">0</div>
+  </div>
+
+  <div class="card">
+    <h3 class="red">✕ REJECT COUNT</h3>
+    <div id="re" class="count red">0</div>
+  </div>
+
+  <div class="card">
+    <h3 class="blue">📊 TOTAL PACKETS</h3>
+    <div id="total" class="count blue">0</div>
+  </div>
+</div>
+
+<div class="network" id="network">
+  <div class="line"></div>
+
+  <div class="node source">
+    💻<br><b>INCOMING</b><br>Network
+  </div>
+
+  <div class="firewall" id="wall">
+    <div class="shield">🛡️</div>
+    <b>FIREWALL</b>
+    <small id="wallStatus">READY</small>
+  </div>
+
+  <div class="node server">
+    🖥️<br><b>SERVER</b><br>Protected
+  </div>
+</div>
+
+<div id="status">Click START to begin</div>
+
+<div class="controls">
+  <button class="start" id="startBtn" onclick="start()">
+    ▶ START
+  </button>
+
+  <button class="pause" id="pauseBtn" onclick="pause()" disabled>
+    Ⅱ PAUSE
+  </button>
+
+  <button class="reset" onclick="resetAll()">
+    ↻ RESET
+  </button>
+</div>
+
+<div class="log">
+  <h3>📋 Firewall Event Log</h3>
+  <div id="events">System ready. Waiting for packets...</div>
+</div>
+
+<script>
+let acceptCount = 0;
+let rejectCount = 0;
+
+let running = false;
+let animationId = null;
+let spawnTimer = null;
+let decisionTimers = new Set();
+
+let packets = [];
+let nextId = 0;
+
+const network = document.getElementById("network");
+const wall = document.getElementById("wall");
+const wallStatus = document.getElementById("wallStatus");
+const statusText = document.getElementById("status");
+
+const startBtn = document.getElementById("startBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+
+function updateCount() {
+  document.getElementById("ac").textContent = acceptCount;
+  document.getElementById("re").textContent = rejectCount;
+
+  // Total = accepted + rejected
+  document.getElementById("total").textContent =
+    acceptCount + rejectCount;
+}
+
+function logEvent(message, color = "#cbd5e1") {
+  const box = document.getElementById("events");
+
+  if (box.textContent.startsWith("System ready") ||
+      box.textContent.startsWith("System reset")) {
+    box.textContent = "";
+  }
+
+  const row = document.createElement("div");
+  row.className = "event";
+  row.style.color = color;
+
+  row.textContent =
+    new Date().toLocaleTimeString() + " | " + message;
+
+  box.prepend(row);
+
+  while (box.children.length > 50) {
+    box.lastElementChild.remove();
+  }
+}
+
+function updateButtons() {
+  startBtn.disabled = running;
+  pauseBtn.disabled = !running;
+}
+
+function createPacket() {
+  if (!running || packets.length >= 12) return;
+
+  const el = document.createElement("div");
+  el.className = "packet";
+  el.style.left = "13%";
+
+  const label = document.createElement("span");
+  label.className = "packet-label";
+  el.appendChild(label);
+
+  network.appendChild(el);
+
+  const p = {
+    id: ++nextId,
+    el: el,
+    position: 13,
+    direction: 1,
+    state: "incoming",
+    decisionTimer: null
+  };
+
+  label.textContent = "#" + p.id;
+  packets.push(p);
+
+  logEvent("Incoming packet #" + p.id, "#38bdf8");
+
+  statusText.textContent = "Incoming packets approaching firewall...";
+  statusText.style.color = "#38bdf8";
+}
+
+function start() {
+  if (running) return;
+
+  running = true;
+
+  startBtn.textContent = "▶ RUNNING";
+  pauseBtn.disabled = false;
+
+  logEvent("Firewall started", "#38bdf8");
+
+  createPacket();
+
+  spawnTimer = setInterval(createPacket, 1400);
+
+  animationId = requestAnimationFrame(tick);
+  updateButtons();
+}
+
+function makeDecision(p) {
+  if (!running || p.state !== "waiting") return;
+
+  // 70% chance ACCEPT, 30% chance REJECT
+  if (Math.random() < 0.7) {
+    acceptPacket(p);
+  } else {
+    rejectPacket(p);
+  }
+}
+
+function tick() {
+  if (!running) return;
+
+  for (const p of packets) {
+    if (p.state === "waiting") continue;
+
+    p.position += p.direction * 0.32;
+    p.el.style.left = p.position + "%";
+
+    // Packet reaches the firewall
+    if (p.direction === 1 &&
+        p.state === "incoming" &&
+        p.position >= 42) {
+
+      p.position = 42;
+      p.el.style.left = "42%";
+      p.state = "waiting";
+      p.el.style.background = "#fbbf24";
+
+      logEvent(
+        "Packet #" + p.id + " reached firewall",
+        "#fbbf24"
+      );
+
+      statusText.textContent =
+        "Checking packet #" + p.id + "...";
+      statusText.style.color = "#fbbf24";
+
+      wallStatus.textContent = "CHECKING";
+      wall.style.borderColor = "#fbbf24";
+
+      // Automatically decide after 700 ms
+      p.decisionTimer = setTimeout(() => {
+        decisionTimers.delete(p.decisionTimer);
+        p.decisionTimer = null;
+        makeDecision(p);
+      }, 700);
+
+      decisionTimers.add(p.decisionTimer);
+      continue;
+    }
+
+    // Accepted packet reaches server
+    if (p.direction === 1 && p.position >= 84) {
+      p.state = "done";
+      p.el.remove();
+
+      logEvent(
+        "Packet #" + p.id + " delivered to server",
+        "#4ade80"
+      );
+
+      statusText.textContent =
+        "✓ Packet #" + p.id + " reached server";
+      statusText.style.color = "#4ade80";
+      continue;
+    }
+
+    // Rejected packet returns to source
+    if (p.direction === -1 && p.position <= 13) {
+      p.state = "done";
+      p.el.remove();
+
+      logEvent(
+        "Packet #" + p.id + " returned to source",
+        "#fb7185"
+      );
+
+      statusText.textContent =
+        "↩ Packet #" + p.id + " returned to source";
+      statusText.style.color = "#fb7185";
+    }
+  }
+
+  packets = packets.filter(p => p.state !== "done");
+
+  animationId = requestAnimationFrame(tick);
+}
+
+function acceptPacket(p) {
+  if (!running || p.state !== "waiting") return;
+
+  p.state = "accepted";
+  p.direction = 1;
+  p.el.style.background = "#4ade80";
+
+  acceptCount++;
+  updateCount();
+
+  wall.style.borderColor = "#4ade80";
+  wallStatus.textContent = "ACCEPT";
+
+  statusText.textContent =
+    "✓ AUTO ACCEPT packet #" + p.id +
+    " | Total " + (acceptCount + rejectCount);
+  statusText.style.color = "#4ade80";
+
+  logEvent(
+    "AUTO ACCEPT packet #" + p.id + " | Accept +1",
+    "#4ade80"
+  );
+}
+
+function rejectPacket(p) {
+  if (!running || p.state !== "waiting") return;
+
+  p.state = "rejected";
+  p.direction = -1;
+  p.el.style.background = "#fb7185";
+
+  rejectCount++;
+  updateCount();
+
+  wall.style.borderColor = "#fb7185";
+  wallStatus.textContent = "REJECT";
+
+  statusText.textContent =
+    "✕ AUTO REJECT packet #" + p.id +
+    " | Total " + (acceptCount + rejectCount);
+  statusText.style.color = "#fb7185";
+
+  logEvent(
+    "AUTO REJECT packet #" + p.id + " | Reject +1",
+    "#fb7185"
+  );
+}
+
+function pause() {
+  if (!running) return;
+
+  running = false;
+
+  clearInterval(spawnTimer);
+  cancelAnimationFrame(animationId);
+
+  // Clear pending decisions so packets remain waiting
+  for (const timer of decisionTimers) {
+    clearTimeout(timer);
+  }
+  decisionTimers.clear();
+
+  packets.forEach(p => {
+    p.decisionTimer = null;
+  });
+
+  statusText.textContent =
+    "Ⅱ Paused. Press RESUME to continue.";
+  statusText.style.color = "#fbbf24";
+
+  startBtn.textContent = "▶ RESUME";
+  updateButtons();
+}
+
+function resetAll() {
+  running = false;
+
+  clearInterval(spawnTimer);
+  cancelAnimationFrame(animationId);
+
+  for (const timer of decisionTimers) {
+    clearTimeout(timer);
+  }
+  decisionTimers.clear();
+
+  packets.forEach(p => p.el.remove());
+  packets = [];
+
+  acceptCount = 0;
+  rejectCount = 0;
+  nextId = 0;
+
+  updateCount();
+
+  wall.style.borderColor = "#f59e0b";
+  wall.style.boxShadow = "none";
+  wallStatus.textContent = "READY";
+
+  statusText.textContent = "Click START to begin";
+  statusText.style.color = "#ffffff";
+
+  document.getElementById("events").textContent =
+    "System reset. Waiting for packets...";
+
+  startBtn.textContent = "▶ START";
+  updateButtons();
+}
+
+updateCount();
+updateButtons();
+</script>
+
+</body>
+</html>
